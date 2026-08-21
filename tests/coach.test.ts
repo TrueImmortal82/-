@@ -158,5 +158,49 @@ describe("ARIS Archetypes & Share", () => {
     expect(share).toContain("150 монет");
     expect(share).toContain("Профиль интеллекта");
   });
+
+  it("анализирует свободный текст рефлексии (страх, свобода, обучение)", () => {
+    expect(ARIS.analyzeReflectionText("Я очень боюсь потерять все деньги")).toContain("осторожность");
+    expect(ARIS.analyzeReflectionText("Деньги дают мне чувство свободы")).toContain("свободы");
+    expect(ARIS.analyzeReflectionText("Хочу пройти новый курс и развивать навыки")).toContain("знания");
+  });
+
+  it("даёт тактический расчет и разбор лучшего варианта в hostAdvice", () => {
+    const p = makePlayer();
+    p.money = 120;
+    const cardWithPassive = {
+      title: "Арендная недвижимость",
+      text: "Покупка квартиры",
+      choices: [
+        { id: "flat", text: "Купить квартиру", money: -50, risk: 1, passiveDelta: 20 },
+        { id: "pass", text: "Отказаться", money: 0, risk: 0 },
+      ],
+    };
+    const advice = ARIS.hostAdvice("investment", cardWithPassive, p);
+    expect(advice).toContain("🎯 Лучший вариант: «Купить квартиру»");
+    expect(advice).toContain("пассив/круг");
+    expect(advice).toContain("⚠️ Другие варианты");
+
+    p.money = 15;
+    const riskyCard = {
+      title: "Стартап",
+      choices: [
+        { id: "all_in", text: "Вложить всё", money: -15, risk: 3 },
+        { id: "safe", text: "Безопасный депозит", money: 10, risk: 0 },
+      ],
+    };
+    const riskAdvice = ARIS.hostAdvice("opportunity", riskyCard, p);
+    expect(riskAdvice).toContain("🎯 Лучший вариант: «Безопасный депозит»");
+    expect(riskAdvice).toContain("опасный риск");
+  });
+
+  it("не принимает и игнорирует пустые ответы и пробелы при анализе рефлексии", () => {
+    expect(ARIS.analyzeReflectionText("")).toBeNull();
+    expect(ARIS.analyzeReflectionText("   ")).toBeNull();
+    expect(ARIS.analyzeReflectionText("...")).toBeNull();
+  });
 });
+
+
+
 

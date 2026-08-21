@@ -16,11 +16,11 @@ describe("Stage 3: Avatars & Deep Financial Mechanics", () => {
       expect(AVATARS).toContain(p2.avatar);
     });
 
-    it("Арис имеет аватар шляпы по умолчанию", () => {
+    it("Арис является отдельным ИИ-игроком с робот-аватаром 🤖", () => {
       const list = PlayerRegistry.list();
       const aris = list.find((p) => p.isExternal);
       expect(aris).toBeDefined();
-      expect(aris?.avatar).toBe("🎩");
+      expect(aris?.avatar).toBe("🤖");
     });
   });
 

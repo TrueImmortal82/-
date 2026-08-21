@@ -10,8 +10,8 @@ export const AVATARS = ["🦊", "🦉", "🦁", "🦝", "🐱"];
 
 const ARIS_REG: PlayerProfile = {
   id: "aris_external",
-  name: "🎩 Арис",
-  avatar: "🎩",
+  name: "🤖 Арис",
+  avatar: "🤖",
   isExternal: true,
   gamesPlayed: 0,
   bestMoney: 0,
@@ -154,7 +154,7 @@ export function showLobby(startGame: (chosen: PlayerProfile[]) => void): void {
   showModal(
     '<span class="celltag" style="background:#0e4f57">🎭 Игроки</span>' +
       "<h2>Город возможностей</h2>" +
-      '<p class="hint">Выберите от 1 до 4 игроков. Ходить будете по очереди за одним устройством. Результаты копятся в профиле каждого игрока. 🎩 Арис — внешняя ИИ-игрок, у неё свой профиль.</p>' +
+      '<p class="hint">Выберите от 1 до 4 участников партии. Игроки ходят по очереди за одним экраном. 🎩 <b>Ведущий игры</b> анализирует решения и даёт советы, а 🤖 <b>Арис</b> — виртуальный ИИ-игрок со своей стратегией.</p>' +
       '<div id="lobbyList"></div>' +
       `<div class="avatar-picker-wrap"><span class="hint">Аватар:</span> <div id="avatarChips" class="avatar-chips">${avatarChips}</div></div>` +
       '<div class="lobbyAdd"><input id="playerName" maxlength="20" placeholder="Имя нового игрока"><button id="addPlayerBtn" class="ghost" type="button">Добавить</button></div>' +

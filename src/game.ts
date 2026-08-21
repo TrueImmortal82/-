@@ -528,7 +528,7 @@ async function showDreamCard(tier: number, options: Dream[]): Promise<{ bought: 
     choices.appendChild(skip);
 
     if (isExternal) {
-      footer.textContent = "🎩 Арис решает, покупать ли ей мечту…";
+      footer.textContent = "🤖 Арис решает, покупать ли мечту…";
       GameAPI.setPending({ type: "dream", tier: tier, options: options, resolve: resolve });
     } else {
       footer.textContent = "Мечта даёт победные очки в конце. Но цена должна быть по карману.";
@@ -578,11 +578,11 @@ function askReflect(question: string, entry: LogEntry): void {
 
   function validateAnswer(s: string): { ok: boolean; msg?: string } {
     s = (s || "").trim();
-    if (s.length < 10) return { ok: false, msg: "🎩 Ведущий просит чуть подробнее — ответ слишком короткий." };
+    if (s.length < 5) return { ok: false, msg: "🎩 Ведущий просит чуть подробнее — напиши свой ответ словами." };
     const words = s.split(/\s+/).filter(function (w) {
       return w.length > 0;
     });
-    if (words.length < 3) return { ok: false, msg: "🎩 Ведущий не совсем понимает. Попробуй целое предложение." };
+    if (words.length < 2) return { ok: false, msg: "🎩 Ведущий не совсем понимает. Попробуй целое предложение." };
     if (/^[^\p{L}]*$/u.test(s)) return { ok: false, msg: "🎩 Ведущий видит только символы. Нужны слова." };
     return { ok: true };
   }
@@ -611,7 +611,7 @@ function askReflect(question: string, entry: LogEntry): void {
       },
     });
     // Для внешнего игрока рефлексия проходит автоматически без модалки
-    submitAnswer("Арис продолжает исследовать тему.");
+    submitAnswer("🤖 Арис исследовала тему и сделала свой вывод.");
     return;
   }
 
@@ -651,19 +651,17 @@ function askReflect(question: string, entry: LogEntry): void {
 
 function showCoach(entry: LogEntry, onDone: () => void): void {
   showModal(
-    '<span class="celltag" style="background:#12202f">🎩 Ведущий</span>' +
+    '<span class="celltag" style="background:#12202f">🎩 Ведущий игры</span>' +
       '<div class="outcome">' +
       escapeHtml(choiceSummary(entry)) +
       "</div>" +
-      '<div class="coach"><b>Ведущий:</b> <span id="coachText">размышляет…</span></div>' +
-      '<div style="color:var(--muted);font-size:12px;margin-top:6px" id="coachMeta"></div>',
+      '<div class="coach"><span style="color:var(--accent);font-weight:700">🎩 Ведущий игры:</span> <span id="coachText">анализирует твой выбор…</span></div>' +
+      '<div style="color:var(--accent);font-size:11px;margin-top:8px;opacity:0.85" id="coachMeta">💡 Психологический разбор финансового поведения</div>',
     [],
   );
   ARIS.coachComment(entry, cur()).then(function (coach) {
     const t = $("coachText");
     if (t) t.textContent = coach.text;
-    const meta = $("coachMeta");
-    if (meta) meta.textContent = "· персональный совет офлайн-коуча";
     const btn = document.createElement("button");
     btn.className = "primary";
     btn.textContent = "Продолжить ▶";
@@ -953,22 +951,50 @@ async function showCard(type: CardType, card: Card): Promise<ChoiceRes> {
     if (type === "belief") {
       beliefBox.classList.remove("hidden");
       if (isExternal) {
-        footer.textContent = "🎩 Арис размышляет над своим ответом…";
+        footer.textContent = "🤖 Арис размышляет над своим ответом…";
         GameAPI.setPending({ type: "belief", phrase: card.phrase, resolve: resolve });
         return;
       }
+
+      const inputEl = $<HTMLTextAreaElement>("beliefInput");
+      inputEl.value = "";
+      inputEl.style.borderColor = "";
+
+      const submitBelief = function () {
+        const raw = (inputEl.value || "").trim();
+        if (raw.length < 3 || /^[^\p{L}\d]*$/u.test(raw)) {
+          footer.innerHTML =
+            '<span style="color:var(--neg);font-weight:600">⚠️ Пустой ответ не принимается. Напиши свою мысль словами!</span>';
+          inputEl.style.borderColor = "var(--neg)";
+          inputEl.focus();
+          return;
+        }
+        inputEl.style.borderColor = "";
+        closeCard();
+        resolve({ answer: raw });
+      };
+
+      inputEl.oninput = function () {
+        if (inputEl.value.trim().length >= 3) {
+          inputEl.style.borderColor = "";
+          footer.textContent = "Нажми «Ответить ✦» или клавишу Enter.";
+        }
+      };
+
+      inputEl.onkeydown = function (e) {
+        if (e.key === "Enter" && !e.shiftKey) {
+          e.preventDefault();
+          submitBelief();
+        }
+      };
+
       const ok = document.createElement("button");
       ok.className = "primary";
       ok.textContent = "Ответить ✦";
-      ok.onclick = function () {
-        const ans = ($<HTMLTextAreaElement>("beliefInput").value || "").trim() || "…";
-        closeCard();
-        resolve({ answer: ans });
-      };
+      ok.onclick = submitBelief;
       choices.appendChild(ok);
-      footer.textContent = "Напиши первое, что приходит на ум.";
-      $<HTMLTextAreaElement>("beliefInput").value = "";
-      $<HTMLTextAreaElement>("beliefInput").focus();
+      footer.textContent = "Напиши первое, что приходит на ум (пустые ответы не принимаются).";
+      inputEl.focus();
       return;
     }
 
@@ -985,7 +1011,7 @@ async function showCard(type: CardType, card: Card): Promise<ChoiceRes> {
         b.innerHTML = "<span>" + escapeHtml(ch.text) + "</span>" + cardDelta(ch);
         choices.appendChild(b);
       });
-      footer.textContent = "🎩 Арис выбирает вариант…";
+      footer.textContent = "🤖 Арис выбирает вариант…";
       GameAPI.setPending({
         type: "choice",
         cardType: type,
@@ -1028,9 +1054,12 @@ async function showCard(type: CardType, card: Card): Promise<ChoiceRes> {
         save();
         const advice = ARIS.hostAdvice(type, card, p);
         footer.innerHTML =
-          '<span style="color:var(--accent)">🎩 Ведущий:</span> ' +
-          escapeHtml(advice) +
-          '<br><span style="color:var(--muted);font-size:11px">Совет стоит 2 монеты. Теперь выбирай сам.</span>';
+          '<div class="host-advice-box">' +
+          '<div class="host-advice-title">🎩 Разбор вариантов от Ведущего игры (-2 💰):</div>' +
+          '<div class="host-advice-body">' +
+          escapeHtml(advice).replace(/\n\n/g, "<br><br>").replace(/\n/g, "<br>") +
+          "</div>" +
+          "</div>";
       };
       helpBtn.onclick = onHelp;
       helpBtn.onkeydown = function (e) {
