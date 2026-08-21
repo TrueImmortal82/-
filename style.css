@@ -950,3 +950,51 @@ button.option .delta.neg { color: var(--red); }
   transform: translateY(-1px);
   box-shadow: 0 4px 12px rgba(37, 99, 235, 0.35);
 }
+
+/* Market Weather in Board Center */
+.market-weather-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(14, 17, 22, 0.75);
+  border: 1px solid var(--border);
+  padding: 4px 10px;
+  border-radius: 20px;
+  margin: 6px 0 2px;
+  font-size: 13px;
+}
+.market-weather-emoji {
+  font-size: 15px;
+}
+.market-weather-name {
+  font-weight: 700;
+}
+.market-weather-desc {
+  font-size: 11px !important;
+  color: var(--muted) !important;
+  margin: 2px 0 4px !important;
+  line-height: 1.3 !important;
+}
+.center-subhint {
+  font-size: 11px !important;
+  color: var(--muted) !important;
+  margin: 0 !important;
+}
+
+/* Onboarding Modal */
+.onboarding-content {
+  text-align: left;
+  line-height: 1.5;
+  margin: 12px 0;
+  font-size: 14px;
+}
+.onboarding-content p {
+  margin: 0 0 10px;
+}
+.onboarding-content ul {
+  padding-left: 18px;
+  margin: 6px 0;
+}
+.onboarding-content li {
+  margin-bottom: 6px;
+}

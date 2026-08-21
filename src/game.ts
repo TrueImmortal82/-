@@ -3,6 +3,9 @@ import { ARIS } from "./coach";
 import { Sound } from "./audio";
 import { launchConfetti } from "./confetti";
 import { GameAPI } from "./game-api";
+import { Haptics } from "./haptics";
+import { getMarketCycle } from "./market-weather";
+import { Onboarding } from "./onboarding";
 import { PlayerRegistry, showLobby } from "./players";
 import { cur, session, setRollDice } from "./session";
 import { currentModal, closeModal, showModal } from "./ui";
@@ -29,6 +32,7 @@ async function animateDice(result: number): Promise<void> {
   const d = $("dice");
   if (!d) return;
   d.classList.add("rolling");
+  Haptics.diceRoll();
   const start = Date.now();
   while (Date.now() - start < 600) {
     d.textContent = DICE_FACES[Math.floor(Math.random() * 6)];
@@ -133,6 +137,11 @@ function startGame(selected: PlayerProfile[]): void {
   $("diceHint").textContent = "Нажми на кубик, чтобы бросить";
   closeModal();
   showTurnBanner();
+  if (!Onboarding.isCompleted()) {
+    setTimeout(() => {
+      Onboarding.start(0);
+    }, 400);
+  }
 }
 
 function computePositions(): { row: number; col: number }[] {
@@ -170,7 +179,15 @@ function renderBoard(): void {
 
   const c = document.createElement("div");
   c.id = "center";
-  c.innerHTML = "<h2>Город возможностей</h2><p>Строй финансовое будущее</p><p>💬 Ведущий следит за вашими решениями</p>";
+  c.innerHTML = `
+    <h2>Город возможностей</h2>
+    <div id="marketWeatherBadge" class="market-weather-badge">
+      <span class="market-weather-emoji">🌤️</span>
+      <span class="market-weather-name">Стабильный рынок</span>
+    </div>
+    <p id="marketWeatherDesc" class="market-weather-desc">Условия стандартные</p>
+    <p class="center-subhint">💬 Ведущий следит за вашими решениями</p>
+  `;
   board.appendChild(c);
 }
 
@@ -237,6 +254,7 @@ async function rollDice(): Promise<void> {
       const totalIncome = salary + passive;
       p.money += totalIncome;
       Sound.playCoin();
+      Haptics.coin();
       showStatChanges(totalIncome, 0, $("money"));
       addLog({
         cell: "start",
@@ -262,6 +280,12 @@ async function rollDice(): Promise<void> {
 async function resolveCell(): Promise<void> {
   const p = cur();
   const cell = GAME_DATA.board[p.pos];
+  const roundNum = Math.max(
+    1,
+    Math.floor((session.state?.players.reduce((sum, pl) => sum + pl.turn, 0) || 0) / (session.state?.players.length || 1)) + 1,
+  );
+  const cycle = getMarketCycle(roundNum);
+
   switch (cell.type) {
     case "start": {
       const salary = 50;
@@ -269,6 +293,7 @@ async function resolveCell(): Promise<void> {
       const totalIncome = salary + passive;
       p.money += totalIncome;
       Sound.playCoin();
+      Haptics.coin();
       showStatChanges(totalIncome, 0, $("money"));
       addLog({
         cell: "start",
@@ -290,11 +315,20 @@ async function resolveCell(): Promise<void> {
       const card = drawCard(deckType);
       const res = await showCard(deckType, card);
       const ch = res.choice!;
-      p.money += ch.money;
-      if (ch.money < 0) Sound.playExpense();
-      else if (ch.money > 0) Sound.playCoin();
-      showStatChanges(ch.money, 0, $("money"));
-      addLog({ cell: deckType, cardText: card.title || card.text || "", choiceText: ch.text, moneyDelta: ch.money, riskDelta: 0 });
+      let money = ch.money;
+      if (money < 0 && cycle.id === "crisis") {
+        money = Math.round(money * 1.15);
+      }
+      p.money += money;
+      if (money < 0) {
+        Sound.playExpense();
+        Haptics.expense();
+      } else if (money > 0) {
+        Sound.playCoin();
+        Haptics.coin();
+      }
+      showStatChanges(money, 0, $("money"));
+      addLog({ cell: deckType, cardText: card.title || card.text || "", choiceText: ch.text, moneyDelta: money, riskDelta: 0 });
       updateHud();
       save();
       if (checkDebtAndEmergency(p, deckType === "expense" ? "Неожиданный расход превысил запас" : "Импульсная покупка разорила")) {
@@ -305,7 +339,7 @@ async function resolveCell(): Promise<void> {
         cell: deckType,
         cardText: card.title || card.text || "",
         choiceText: ch.text,
-        moneyDelta: ch.money,
+        moneyDelta: money,
         riskDelta: 0,
       });
       break;
@@ -323,16 +357,25 @@ async function resolveCell(): Promise<void> {
       if (cell.type === "gift" && typeof card.base === "number") {
         money = card.base + (ch.money - card.base);
       }
+      if (money > 0 && cycle.id === "growth") {
+        money = Math.round(money * 1.2);
+      }
       p.money += money;
       p.risk += ch.risk || 0;
       if (ch.passiveDelta) {
-        p.passiveIncome = (p.passiveIncome || 0) + ch.passiveDelta;
+        const bonusPassive = cycle.id === "innovation" ? ch.passiveDelta + 3 : ch.passiveDelta;
+        p.passiveIncome = (p.passiveIncome || 0) + bonusPassive;
       }
       if (ch.emergencyDelta) {
         p.emergencyFund = (p.emergencyFund || 0) + ch.emergencyDelta;
       }
-      if (money > 0) Sound.playCoin();
-      else if (money < 0) Sound.playExpense();
+      if (money > 0) {
+        Sound.playCoin();
+        Haptics.coin();
+      } else if (money < 0) {
+        Sound.playExpense();
+        Haptics.expense();
+      }
       showStatChanges(money, ch.risk || 0, $("money"));
       addLog({
         cell: cell.type,
@@ -376,6 +419,7 @@ async function resolveCell(): Promise<void> {
         p.money -= dream.price;
         p.dreams.push({ title: dream.title, price: dream.price, art: dream.art });
         Sound.playDreamFanfare();
+        Haptics.fanfare();
         launchConfetti(2200);
         showStatChanges(-dream.price, 0, $("money"));
         addLog({ cell: "dream", cardText: dream.title, choiceText: "Купил за " + dream.price, moneyDelta: -dream.price, riskDelta: 0 });
@@ -711,6 +755,7 @@ function bankruptPlayer(p: Player, reason: string): void {
   p.bankrupt = true;
   p.finished = true;
   Sound.playBankrupt();
+  Haptics.bankrupt();
   addLog({
     cell: "start",
     cardText: p.name + " обанкротился",
@@ -1014,12 +1059,23 @@ function showHelp(): void {
       "<h2>Как играть</h2>" +
       '<div class="help-section"><h3>🎯 Цель</h3><p>Пройди игровое поле, принимая финансовые решения. Покупай мечты, инвестируй, откладывай и не обанкротись. В конце Ведущий даст персональный разбор.</p></div>' +
       '<div class="help-section"><h3>🎲 Ход</h3><p>Нажми на кубик, чтобы бросить его. Фишка передвинется на выпавшее число клеток. Когда падаешь на клетку — читаешь карточку и выбираешь вариант.</p></div>' +
-      '<div class="help-section"><h3>💰 Деньги и риск</h3><p>Деньги растут от доходов и инвестиций, падают от расходов и безделушек. Риск отражает, насколько смело ты действуешь. Если баланс уходит ниже нуля — банкротство и вылет из игры.</p></div>' +
+      '<div class="help-section"><h3>💸 Пассивный доход и Подушка</h3><p>Инвестиции приносят пассивный доход при каждом проходе через СТАРТ. Резервный фонд (подушка) автоматически закрывает долги и спасает от банкротства.</p></div>' +
+      '<div class="help-section"><h3>🌤️ Циклы рынка</h3><p>Состояние рынка меняется по ходу игры: экономический бум увеличивает доходы, кризис проверяет подушку, а технологический прорыв усиливает пассивный доход.</p></div>' +
       '<div class="help-section"><h3>🌟 Мечты</h3><p>На клетках «Мечта» можно купить финальную цель. Всего 12 мечт в 4 позициях: от 50 до 300 монет. Купленные мечты приносят победные очки и отражаются в профиле.</p></div>' +
       '<div class="help-section"><h3>🎩 Совет Ведущего</h3><p>На выборных карточках можно заплатить 2 монеты за персональный совет Ведущего. Он анализирует твои паттерны и текущую ситуацию.</p></div>' +
       '<div class="help-section"><h3>💬 Рефлексия</h3><p>После каждого решения Ведущий задаёт вопрос. Честный ответ помогает построить точный профиль. За развёрнутый свой ответ даётся +1 монета.</p></div>' +
       '<div class="help-section"><h3>🏁 Конец игры</h3><p>Игра заканчивается, когда все игроки завершили 10 ходов или обанкротились. Ведущий выдаёт итоговый профиль каждого.</p></div>',
-    [{ text: "Понятно", cls: "primary", fn: function () {} }],
+    [
+      {
+        html: "🎓 Обучающий тур",
+        cls: "ghost",
+        fn: function () {
+          closeModal();
+          Onboarding.start(0);
+        },
+      },
+      { text: "Понятно", cls: "primary", fn: function () {} },
+    ],
   );
 }
 
@@ -1108,6 +1164,18 @@ function updateHud(): void {
   t.style.color = PLAYER_COLORS[session.state!.current];
   $("turn").textContent = String(Math.min(p.turn, session.state!.maxTurns));
   $("maxTurns").textContent = String(session.state!.maxTurns);
+
+  const roundNum = Math.max(
+    1,
+    Math.floor((session.state?.players.reduce((sum, pl) => sum + pl.turn, 0) || 0) / (session.state?.players.length || 1)) + 1,
+  );
+  const cycle = getMarketCycle(roundNum);
+  const badge = $("marketWeatherBadge");
+  const desc = $("marketWeatherDesc");
+  if (badge && desc) {
+    badge.innerHTML = `<span class="market-weather-emoji">${cycle.emoji}</span> <span class="market-weather-name" style="color:${cycle.color}">${cycle.name}</span>`;
+    desc.textContent = cycle.description;
+  }
 
   const shelf = $("dreamShelf");
   if (shelf) {
