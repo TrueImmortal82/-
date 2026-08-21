@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Город возможностей</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header>
+  <h1>🏙️ Город возможностей</h1>
+  <div class="header-actions">
+    <button id="soundToggleBtn" class="badge sound-btn" title="Переключить звук">🔊 Звук: Вкл</button>
+    <div id="arisStatus" class="badge">🟢 Ведущий-коуч активен</div>
+  </div>
+</header>
+
+<main>
+  <section id="boardWrap">
+    <div id="turnBanner" class="hidden"></div>
+    <div id="board"></div>
+    <div id="tokens"></div>
+  </section>
+
+  <aside id="hud">
+    <div id="playerStrip"></div>
+    <div class="stat"><span>💰 Деньги</span><span id="money">100</span></div>
+    <div class="stat"><span>⚖️ Риск</span><span id="risk">0</span></div>
+    <div class="stat" id="dreamStat"><span>🌟 Мечты</span><div id="dreamShelf" class="dream-shelf"><span class="empty-hint">—</span></div></div>
+    <div class="stat"><span>🎯 Ход</span><span id="turnName">—</span> <span id="turn">0</span> / <span id="maxTurns">10</span></div>
+    <button id="diceBtn">🎲 Бросить кубик</button>
+    <div id="dice" class="ready">🎲</div>
+    <div id="diceHint">Нажми на кубик, чтобы бросить</div>
+    <button id="resetBtn" class="ghost">↺ В лобби</button>
+    <button id="helpBtn" class="ghost">❓ Помощь</button>
+  </aside>
+</main>
+
+<section class="panel">
+  <h3>📜 Хроника решений</h3>
+  <div id="logList"></div>
+</section>
+
+<div id="overlay" class="hidden">
+  <div class="modal">
+    <div id="modalContent"></div>
+  </div>
+</div>
+
+<div id="cardTable" class="hidden">
+  <div id="cardDeck" class="deck"></div>
+  <div id="cardBody" class="card">
+    <div class="cardHeader">
+      <span id="cardIcon"></span>
+      <span id="cardType"></span>
+    </div>
+    <div class="cardContent">
+      <div id="cardArt"></div>
+      <h2 id="cardTitle"></h2>
+      <p id="cardText"></p>
+      <div id="cardChoices" class="cardChoices"></div>
+      <div id="cardBelief" class="hidden">
+        <textarea id="beliefInput" placeholder="Продолжи фразу…"></textarea>
+      </div>
+    </div>
+    <div class="cardFooter" id="cardFooter"></div>
+  </div>
+</div>
+
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>
