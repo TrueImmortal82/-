@@ -836,3 +836,85 @@ button.option .delta.neg { color: var(--red); }
   font-size: 14px;
   border: 1px solid var(--border);
 }
+
+/* Archetype Banner */
+.archetype-banner {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  margin-top: 10px;
+  background: linear-gradient(135deg, rgba(56, 189, 248, 0.12), rgba(14, 17, 22, 0.9));
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  border-radius: 12px;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+}
+.archetype-icon {
+  font-size: 38px;
+  line-height: 1;
+  filter: drop-shadow(0 2px 8px rgba(0,0,0,0.5));
+}
+.archetype-info {
+  flex: 1;
+}
+.archetype-badge {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--accent);
+  font-weight: 700;
+  margin-bottom: 2px;
+}
+.archetype-title {
+  margin: 0;
+  font-size: 19px;
+  color: #fff;
+}
+.archetype-tagline {
+  font-size: 13px;
+  color: var(--muted);
+  font-style: italic;
+  margin-top: 2px;
+}
+.archetype-desc {
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--text);
+  margin: 10px 0;
+  background: #0e1116;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+}
+
+/* Radar Chart */
+.radar-section {
+  text-align: center;
+}
+.radar-chart-wrap {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  margin: 10px 0;
+}
+.radar-svg {
+  width: 100%;
+  max-width: 260px;
+  height: auto;
+  overflow: visible;
+  filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.4));
+}
+
+/* Share Button */
+.share-btn {
+  background: linear-gradient(135deg, #1e3a5f, #2563eb);
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  transition: all .2s ease;
+  cursor: pointer;
+}
+.share-btn:hover {
+  background: linear-gradient(135deg, #254f8a, #3b82f6);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.35);
+}

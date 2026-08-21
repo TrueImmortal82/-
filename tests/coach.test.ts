@@ -104,7 +104,7 @@ describe("ARIS.heuristicComment", () => {
 });
 
 describe("ARIS.heuristicProfile", () => {
-  it("строит HTML-разбор по паттернам", () => {
+  it("строит HTML-разбор по паттернам с баннером архетипа и радар-диаграммой", () => {
     const log: LogEntry[] = [
       { cell: "gift", cardText: "Подарок", choiceText: "Отложить", pattern: "save", moneyDelta: 50, riskDelta: 0 },
       { cell: "opportunity", cardText: "x", choiceText: "a", choiceId: "a", pattern: "invest", moneyDelta: 10, riskDelta: 2 },
@@ -112,6 +112,51 @@ describe("ARIS.heuristicProfile", () => {
     ];
     const html = ARIS.heuristicProfile(makePlayer(log));
     expect(html).toContain("profile-section");
+    expect(html).toContain("archetype-banner");
+    expect(html).toContain("radar-svg");
+    expect(html).toContain("share-btn");
     expect(html).toContain("Советы Ведущего");
   });
 });
+
+describe("ARIS Archetypes & Share", () => {
+  it("должен определять архетип 'Мастер саморазвития' при инвестициях в учебу", async () => {
+    const { determineArchetype } = await import("../src/coach");
+    const p = makePlayer([
+      { cell: "investment", cardText: "Курс 1", choiceText: "Учусь", choiceId: "education", pattern: "education", moneyDelta: -10, riskDelta: 0 },
+      { cell: "investment", cardText: "Курс 2", choiceText: "Книга", choiceId: "education", pattern: "education", moneyDelta: -15, riskDelta: 0 },
+    ]);
+    const archetype = determineArchetype(p);
+    expect(archetype.id).toBe("learner");
+    expect(archetype.name).toBe("Мастер саморазвития");
+  });
+
+  it("должен определять архетип 'Вдохновенный мечтатель' при покупке мечт", async () => {
+    const { determineArchetype } = await import("../src/coach");
+    const p = makePlayer();
+    p.dreams = [
+      { title: "Поход", price: 50, art: "🏕️" },
+      { title: "Гитара", price: 75, art: "🎸" },
+    ];
+    const archetype = determineArchetype(p);
+    expect(archetype.id).toBe("dreamer");
+    expect(archetype.name).toBe("Вдохновенный мечтатель");
+  });
+
+  it("должен генерировать текст для шеринга с балансом и архетипом", async () => {
+    const { determineArchetype, generateShareText } = await import("../src/coach");
+    const { calculateRadarScores } = await import("../src/radar");
+    const p = makePlayer();
+    p.name = "Алиса";
+    p.money = 150;
+    const archetype = determineArchetype(p);
+    const scores = calculateRadarScores(p);
+    const share = generateShareText(p, archetype, scores);
+
+    expect(share).toContain("Алиса");
+    expect(share).toContain(archetype.name);
+    expect(share).toContain("150 монет");
+    expect(share).toContain("Профиль интеллекта");
+  });
+});
+

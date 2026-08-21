@@ -1,4 +1,114 @@
 import type { Card, CoachResponse, LogEntry, Player } from "./types";
+import { calculateRadarScores, generateRadarSvg, type RadarScores } from "./radar";
+
+export interface FinancialArchetype {
+  id: string;
+  name: string;
+  emoji: string;
+  tagline: string;
+  description: string;
+  strengths: string;
+  growthArea: string;
+}
+
+export function determineArchetype(p: Player): FinancialArchetype {
+  const m = ARIS.metrics(p);
+  const opps = Math.max(1, m.opportunities);
+  const dreamsCount = (p.dreams || []).length;
+
+  if (m.education >= 2 || (m.education >= 1 && m.invest >= 2)) {
+    return {
+      id: "learner",
+      name: "Мастер саморазвития",
+      emoji: "🎓",
+      tagline: "Знания — главный капитал",
+      description:
+        "Ты понимаешь, что навыки и экспертность дают самую высокую отдачу. Главное — вовремя превращать знания в реальный доход.",
+      strengths: "Стратегический фокус на личном росте и повышение собственной стоимости.",
+      growthArea: "Монетизация: не застревать в бесконечной учебе, а тестировать гипотезы на практике.",
+    };
+  }
+
+  if (dreamsCount >= 2 || (dreamsCount >= 1 && p.money >= 100)) {
+    return {
+      id: "dreamer",
+      name: "Вдохновенный мечтатель",
+      emoji: "🌟",
+      tagline: "Деньги ради великих целей",
+      description:
+        "Ты чётко знаешь, ради чего зарабатываешь. Мечты для тебя — не просто фантазии, а ориентиры и цели в жизни.",
+      strengths: "Ясный фокус, умение радоваться достижениям и материализовать желания.",
+      growthArea: "Финансовая устойчивость: не забывать сохранять резервный буфер перед крупными тратами.",
+    };
+  }
+
+  if (m.riskful >= 3 || (p.risk >= 4 && p.money > 0)) {
+    return {
+      id: "venture",
+      name: "Венчурный стратег",
+      emoji: "🚀",
+      tagline: "Кто не рискует — тот не растёт",
+      description:
+        "Ты смело идёшь в новые возможности, не боишься масштабных ставок и готов действовать в условиях неопределенности.",
+      strengths: "Быстрота решений, инициативность и открытость к экспоненциальному росту.",
+      growthArea: "Риск-менеджмент: установка стоп-лоссов и защита от катастрофических убытков.",
+    };
+  }
+
+  if (m.safe / opps > 0.6 && m.save >= 1) {
+    return {
+      id: "guardian",
+      name: "Осторожный хранитель",
+      emoji: "🛡️",
+      tagline: "Безопасность и надежность превыше всего",
+      description:
+        "Ты ценишь стабильность, тщательно бережёшь капитал и мастерски избегаешь ловушек и разорения.",
+      strengths: "Дисциплина, крепкая подушка безопасности и стрессоустойчивость к кризисам.",
+      growthArea: "Смелость: пробовать умеренные инвестиции, чтобы инфляция не съедала сбережения.",
+    };
+  }
+
+  if (m.spend >= 2 && m.save === 0) {
+    return {
+      id: "hedonist",
+      name: "Импульсивный гедонист",
+      emoji: "💎",
+      tagline: "Живём один раз!",
+      description:
+        "Деньги приносят тебе драйв и яркие эмоции прямо здесь и сейчас, но часто утекают так же быстро, как пришли.",
+      strengths: "Легкость расставания с деньгами, отсутствие страха перед тратами.",
+      growthArea: "Контроль спонтанных покупок: правило 24 часов и автонакопления.",
+    };
+  }
+
+  return {
+    id: "balancer",
+    name: "Гармоничный балансир",
+    emoji: "⚖️",
+    tagline: "Золотая середина во всём",
+    description:
+      "Ты умеешь находить баланс между текущими радостями жизни, сбережениями и осторожным ростом.",
+    strengths: "Гибкость мышления, взвешенность и эмоциональное равновесие.",
+    growthArea: "Определить одну большую финансовую сверхцель для квантового скачка.",
+  };
+}
+
+export function generateShareText(p: Player, archetype: FinancialArchetype, scores: RadarScores): string {
+  return [
+    `🏙️ Игра «Город возможностей»`,
+    `👤 Игрок: ${p.name}`,
+    `🎭 Финансовый архетип: ${archetype.emoji} ${archetype.name}`,
+    `💬 Девиз: «${archetype.tagline}»`,
+    `💰 Баланс: ${p.money} монет | ⚖️ Риск: ${p.risk}`,
+    `🌟 Куплено мечт: ${(p.dreams || []).length}`,
+    `📊 Профиль интеллекта:`,
+    `• Смелость/Риск: ${scores.risk}%`,
+    `• Инвестиции/Рост: ${scores.growth}%`,
+    `• Накопления: ${scores.savings}%`,
+    `• Щедрость: ${scores.generosity}%`,
+    `• Осознанность: ${scores.awareness}%`,
+  ].join("\n");
+}
 
 export interface CoachAdapter {
   coachComment(entry: LogEntry, p: Player): CoachResponse;
@@ -125,7 +235,9 @@ const ARIS = {
     const t = answers.join(" ").toLowerCase();
     const hits: string[] = [];
     if (/(нечестн|обман|вор|украл|граб|отбира|за счёт)/.test(t))
-      hits.push("В ответе есть идея, что богатство связано с нечестностью. Такое убеждение часто подсознательно тормозит рост дохода.");
+      hits.push(
+        "В ответе есть идея, что богатство связано с нечестностью. Такое убеждение часто подсознательно тормозит рост дохода.",
+      );
     if (/(трудно|сложно|нельзя|невозмож|тяжело|недоступно)/.test(t))
       hits.push("Звучит мысль, что путь к деньгам труден или недоступен. Проверь: это факт или защита от разочарования?");
     if (/(страшн|боюсь|боязнь|опаса)/.test(t))
@@ -211,7 +323,8 @@ const ARIS = {
       case "investment":
         if (entry.choiceId === "education" || entry.pattern === "education")
           return (
-            ans + pickV(["Вложение в себя окупается. Как применишь это на практике?", "Ты выбрал рост. Какой шаг сделаешь уже завтра?"])
+            ans +
+            pickV(["Вложение в себя окупается. Как применишь это на практике?", "Ты выбрал рост. Какой шаг сделаешь уже завтра?"])
           );
         return (
           ans +
@@ -256,7 +369,8 @@ const ARIS = {
         return ans + "Интересный выбор. Что ты чувствовал, когда его делал?";
       case "opportunity":
         if ((entry.riskDelta || 0) <= 0) return ans + "Ты выбрал безопасный путь. Что мешает тебе рискнуть один раз?";
-        if ((entry.riskDelta || 0) >= 2) return ans + "Ты готов рисковать ради роста. Худший сценарий просчитан или это ставка на удачу?";
+        if ((entry.riskDelta || 0) >= 2)
+          return ans + "Ты готов рисковать ради роста. Худший сценарий просчитан или это ставка на удачу?";
         return (
           ans +
           pickV([
@@ -273,7 +387,32 @@ const ARIS = {
     const money = p.money;
     const risk = p.risk;
     const dreams = p.dreams || [];
+    const archetype = determineArchetype(p);
+    const scores = calculateRadarScores(p);
+    const radarSvg = generateRadarSvg(scores);
+    const shareText = generateShareText(p, archetype, scores);
     const parts: string[] = [];
+
+    // Баннер архетипа
+    parts.push(`
+      <div class="archetype-banner">
+        <div class="archetype-icon">${archetype.emoji}</div>
+        <div class="archetype-info">
+          <div class="archetype-badge">Твой финансовый архетип</div>
+          <h3 class="archetype-title">${archetype.name}</h3>
+          <div class="archetype-tagline">«${archetype.tagline}»</div>
+        </div>
+      </div>
+      <p class="archetype-desc">${archetype.description}</p>
+    `);
+
+    // Радар-диаграмма компетенций
+    parts.push(`
+      <div class="profile-section radar-section">
+        <h4>📊 Диаграмма финансового интеллекта</h4>
+        ${radarSvg}
+      </div>
+    `);
 
     const fin =
       money >= 100 ? "Тебе удалось нарастить капитал" : money < 0 ? "Ты закончил игру с долгом" : "Ты держишься в плюсе, но запас невелик";
@@ -359,6 +498,26 @@ const ARIS = {
       const dreamList = dreams.map((d) => d.art + " " + d.title + " (" + d.price + " монет)").join("</li><li>");
       parts.push('<div class="profile-section"><h4>6. Мечты, которые ты купил</h4><ul><li>' + dreamList + "</li></ul></div>");
     }
+
+    // Кнопка копирования профиля
+    parts.push(`
+      <div class="share-profile-wrap" style="margin-top: 14px;">
+        <button type="button" class="chip share-btn" style="width:100%;text-align:center;padding:10px;font-weight:600;" data-share="${encodeURIComponent(shareText)}" onclick="
+          (function(btn){
+            const txt = decodeURIComponent(btn.getAttribute('data-share') || '');
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+              navigator.clipboard.writeText(txt).then(function(){
+                const old = btn.textContent;
+                btn.textContent = '✅ Скопировано в буфер обмена!';
+                setTimeout(function(){ btn.textContent = old; }, 2500);
+              });
+            } else {
+              alert(txt);
+            }
+          })(this)
+        ">📋 Скопировать финансовый профиль для Telegram</button>
+      </div>
+    `);
 
     return parts.join("");
   },
