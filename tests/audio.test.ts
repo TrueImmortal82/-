@@ -43,17 +43,18 @@ describe("Sound Engine", () => {
   });
 
   it("должен корректно управлять фоновой музыкой (BGM)", () => {
-    expect(Sound.isBgmEnabled()).toBe(false);
-
-    Sound.setBgmEnabled(true);
     expect(Sound.isBgmEnabled()).toBe(true);
-    expect(localStorage.getItem("aris_bgm_enabled")).toBe("true");
+
+    Sound.setBgmEnabled(false);
+    expect(Sound.isBgmEnabled()).toBe(false);
+    expect(localStorage.getItem("aris_bgm_enabled")).toBe("false");
 
     const toggled = Sound.toggleBgm();
-    expect(toggled).toBe(false);
-    expect(Sound.isBgmEnabled()).toBe(false);
+    expect(toggled).toBe(true);
+    expect(Sound.isBgmEnabled()).toBe(true);
 
     expect(() => {
+      Sound.unlockAudio();
       Sound.startBgm();
       Sound.stopBgm();
     }).not.toThrow();

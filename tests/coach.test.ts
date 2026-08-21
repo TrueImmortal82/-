@@ -58,12 +58,13 @@ describe("ARIS.analyzeBeliefs", () => {
 
   it("замечает тревогу рядом с деньгами", () => {
     const hits = ARIS.analyzeBeliefs(["Я боюсь остаться без денег"]);
-    expect(hits.join(" ")).toContain("тревог");
+    expect(hits.join(" ")).toContain("тревога");
   });
 
-  it("даёт нейтральную формулировку по умолчанию", () => {
+  it("даёт конструктивный разбор и практическое упражнение даже при общих ответах", () => {
     const hits = ARIS.analyzeBeliefs(["Деньги это бумага"]);
-    expect(hits[0]).toContain("нейтральн");
+    expect(hits[0]).toContain("Разбор Ведущего");
+    expect(hits[0]).toContain("Практика от Ведущего");
   });
 });
 

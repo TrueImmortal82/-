@@ -125,6 +125,7 @@ function reset(): void {
 function startGame(selected: PlayerProfile[]): void {
   localStorage.removeItem("aris_city_save");
   session.state = newGameState(selected);
+  Sound.unlockAudio();
   renderBoard();
   renderTokens();
   updateHud();
@@ -232,6 +233,7 @@ function moveToken(pIdx: number, instant?: boolean): void {
 async function rollDice(): Promise<void> {
   if (session.busy || session.state!.finished || !session.state) return;
   session.busy = true;
+  Sound.unlockAudio();
   Sound.playDiceRoll();
   const d = $("dice");
   d.classList.remove("ready");

@@ -9,23 +9,24 @@ const BGM_STORAGE_KEY = "aris_bgm_enabled";
 class SoundEngine {
   private ctx: AudioContext | null = null;
   private muted: boolean = false;
-  private bgmEnabled: boolean = false;
+  private bgmEnabled: boolean = true;
   private bgmPlaying: boolean = false;
   private bgmTimer: number | null = null;
   private bgmMasterGain: GainNode | null = null;
   private bgmChordIdx: number = 0;
+  private nextBarTime: number = 0;
 
   constructor() {
     try {
       this.muted = localStorage.getItem(AUDIO_STORAGE_KEY) === "true";
-      this.bgmEnabled = localStorage.getItem(BGM_STORAGE_KEY) === "true";
+      this.bgmEnabled = localStorage.getItem(BGM_STORAGE_KEY) !== "false";
     } catch {
       this.muted = false;
-      this.bgmEnabled = false;
+      this.bgmEnabled = true;
     }
   }
 
-  private initContext(): AudioContext | null {
+  public initContext(): AudioContext | null {
     if (this.ctx) {
       if (this.ctx.state === "suspended") {
         void this.ctx.resume();
@@ -42,6 +43,21 @@ class SoundEngine {
       return this.ctx;
     } catch {
       return null;
+    }
+  }
+
+  public unlockAudio(): void {
+    const ctx = this.initContext();
+    if (ctx) {
+      if (ctx.state === "suspended") {
+        void ctx.resume().then(() => {
+          if (this.bgmEnabled && !this.muted && !this.bgmPlaying) {
+            this.startBgm();
+          }
+        });
+      } else if (this.bgmEnabled && !this.muted && !this.bgmPlaying) {
+        this.startBgm();
+      }
     }
   }
 
@@ -293,6 +309,9 @@ class SoundEngine {
         const gain = ctx.createGain();
         const time = now + idx * 0.12;
 
+        osc.type = "sawtooth";
+        osc.frequency.setValueAtTime(freq, time);
+
         gain.gain.setValueAtTime(0.2, time);
         gain.gain.exponentialRampToValueAtTime(0.001, time + 0.18);
 
@@ -311,28 +330,42 @@ class SoundEngine {
    * Запуск фоновой процедурной музыки (мягкий лаунж/эмбиент)
    */
   public startBgm(): void {
-    if (this.muted || !this.bgmEnabled || this.bgmPlaying) return;
+    if (this.muted || !this.bgmEnabled) return;
     const ctx = this.initContext();
     if (!ctx) return;
 
+    if (ctx.state === "suspended") {
+      void ctx.resume().then(() => {
+        if (this.bgmEnabled && !this.muted && !this.bgmPlaying) {
+          this.startBgm();
+        }
+      });
+      return;
+    }
+
+    if (this.bgmPlaying) return;
     this.bgmPlaying = true;
+
     this.bgmMasterGain = ctx.createGain();
     this.bgmMasterGain.gain.setValueAtTime(0.001, ctx.currentTime);
-    this.bgmMasterGain.gain.linearRampToValueAtTime(0.05, ctx.currentTime + 1.5);
+    this.bgmMasterGain.gain.linearRampToValueAtTime(0.28, ctx.currentTime + 1.2);
     this.bgmMasterGain.connect(ctx.destination);
 
-    this.playNextBgmBar();
-    if (this.bgmTimer) clearInterval(this.bgmTimer);
-    this.bgmTimer = window.setInterval(() => {
-      if (this.bgmPlaying && !this.muted) {
-        this.playNextBgmBar();
+    this.nextBarTime = ctx.currentTime + 0.05;
+
+    const schedule = () => {
+      if (!this.bgmPlaying || this.muted || !this.ctx) return;
+      while (this.nextBarTime < this.ctx.currentTime + 1.2) {
+        this.scheduleBgmBar(this.nextBarTime);
+        this.nextBarTime += 3.4;
       }
-    }, 3600);
+    };
+
+    schedule();
+    if (this.bgmTimer) clearInterval(this.bgmTimer);
+    this.bgmTimer = window.setInterval(schedule, 120);
   }
 
-  /**
-   * Остановка фоновой музыки с плавным затуханием
-   */
   public stopBgm(): void {
     this.bgmPlaying = false;
     if (this.bgmTimer) {
@@ -341,16 +374,20 @@ class SoundEngine {
     }
     if (this.bgmMasterGain && this.ctx) {
       try {
-        this.bgmMasterGain.gain.linearRampToValueAtTime(0.0001, this.ctx.currentTime + 0.5);
+        this.bgmMasterGain.gain.linearRampToValueAtTime(0.0001, this.ctx.currentTime + 0.4);
       } catch {
         // перехват
       }
       setTimeout(() => {
         if (!this.bgmPlaying && this.bgmMasterGain) {
-          this.bgmMasterGain.disconnect();
+          try {
+            this.bgmMasterGain.disconnect();
+          } catch {
+            // перехват
+          }
           this.bgmMasterGain = null;
         }
-      }, 600);
+      }, 500);
     }
   }
 
@@ -358,77 +395,84 @@ class SoundEngine {
     return this.bgmPlaying;
   }
 
-  private playNextBgmBar(): void {
+  private scheduleBgmBar(startTime: number): void {
     if (!this.ctx || !this.bgmMasterGain || this.muted || !this.bgmPlaying) return;
 
     try {
       const ctx = this.ctx;
-      const now = ctx.currentTime;
-      const duration = 3.6;
+      const duration = 3.4;
 
-      // Спокойные гармоничные аккорды: Cmaj9 -> Am9 -> Fmaj9 -> G9sus4
       const chords = [
-        [130.81, 196.0, 246.94, 293.66, 329.63], // Cmaj9 (C3, G3, B3, D4, E4)
-        [110.0, 164.81, 196.0, 246.94, 261.63],  // Am9   (A2, E3, G3, B3, C4)
-        [87.31, 130.81, 164.81, 196.0, 220.0],   // Fmaj9 (F2, C3, E3, G3, A3)
-        [98.0, 146.83, 174.61, 220.0, 261.63],   // G9sus4 (G2, D3, F3, A3, C4)
+        [130.81, 196.0, 246.94, 293.66, 329.63], // Cmaj9
+        [110.0, 164.81, 196.0, 246.94, 261.63],  // Am9
+        [87.31, 130.81, 164.81, 196.0, 220.0],   // Fmaj9
+        [98.0, 146.83, 174.61, 220.0, 261.63],   // G9sus4
       ];
 
       const currentChord = chords[this.bgmChordIdx % chords.length];
       this.bgmChordIdx++;
 
-      // Тёплый LowPass фильтр для бархатного аналогового звучания
       const filter = ctx.createBiquadFilter();
       filter.type = "lowpass";
-      filter.frequency.setValueAtTime(650, now);
-      filter.frequency.linearRampToValueAtTime(750, now + duration * 0.5);
-      filter.frequency.linearRampToValueAtTime(650, now + duration);
+      filter.frequency.setValueAtTime(750, startTime);
+      filter.frequency.linearRampToValueAtTime(900, startTime + duration * 0.5);
+      filter.frequency.linearRampToValueAtTime(750, startTime + duration);
       filter.connect(this.bgmMasterGain);
 
-      // Синтез мягкого пэда
       currentChord.forEach((freq) => {
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
 
         osc.type = "sine";
-        osc.frequency.setValueAtTime(freq, now);
+        osc.frequency.setValueAtTime(freq, startTime);
 
-        gain.gain.setValueAtTime(0.0001, now);
-        gain.gain.linearRampToValueAtTime(0.04, now + 0.6);
-        gain.gain.linearRampToValueAtTime(0.03, now + duration * 0.7);
-        gain.gain.linearRampToValueAtTime(0.0001, now + duration);
+        gain.gain.setValueAtTime(0.0001, startTime);
+        gain.gain.linearRampToValueAtTime(0.14, startTime + 0.5);
+        gain.gain.linearRampToValueAtTime(0.10, startTime + duration * 0.7);
+        gain.gain.linearRampToValueAtTime(0.0001, startTime + duration);
 
         osc.connect(gain);
         gain.connect(filter);
 
-        osc.start(now);
-        osc.stop(now + duration + 0.1);
+        osc.start(startTime);
+        osc.stop(startTime + duration + 0.1);
       });
 
-      // Лёгкий мелодический колокольчик (chime) на 2-й и 3-й доле
+      const bassOsc = ctx.createOscillator();
+      const bassGain = ctx.createGain();
+      bassOsc.type = "triangle";
+      bassOsc.frequency.setValueAtTime(currentChord[0] * 0.5, startTime);
+      bassGain.gain.setValueAtTime(0.0001, startTime);
+      bassGain.gain.linearRampToValueAtTime(0.12, startTime + 0.4);
+      bassGain.gain.linearRampToValueAtTime(0.0001, startTime + duration);
+      bassOsc.connect(bassGain);
+      bassGain.connect(filter);
+      bassOsc.start(startTime);
+      bassOsc.stop(startTime + duration + 0.1);
+
       const chimeNotes = [523.25, 659.25, 783.99, 880.0, 1046.5];
       const note1 = chimeNotes[Math.floor(Math.random() * chimeNotes.length)];
       const note2 = chimeNotes[Math.floor(Math.random() * chimeNotes.length)];
 
       [
-        { freq: note1, delay: 0.9 },
-        { freq: note2, delay: 2.2 },
+        { freq: note1, delay: 0.8 },
+        { freq: note2, delay: 2.0 },
       ].forEach((n) => {
         const chimeOsc = ctx.createOscillator();
         const chimeGain = ctx.createGain();
 
         chimeOsc.type = "triangle";
-        chimeOsc.frequency.setValueAtTime(n.freq, now + n.delay);
+        chimeOsc.frequency.setValueAtTime(n.freq, startTime + n.delay);
 
-        chimeGain.gain.setValueAtTime(0.0001, now + n.delay);
-        chimeGain.gain.linearRampToValueAtTime(0.015, now + n.delay + 0.05);
-        chimeGain.gain.exponentialRampToValueAtTime(0.0001, now + n.delay + 0.8);
+        chimeGain.gain.setValueAtTime(0.0001, startTime + n.delay);
+        chimeGain.gain.linearRampToValueAtTime(0.08, startTime + n.delay + 0.04);
+        chimeGain.gain.exponentialRampToValueAtTime(0.0001, startTime + n.delay + 0.8);
 
         chimeOsc.connect(chimeGain);
         chimeGain.connect(filter);
 
-        chimeOsc.start(now + n.delay);
-        chimeOsc.stop(now + n.delay + 0.85);
+        chimeOsc.start(startTime + n.delay);
+        chimeOsc.stop(startTime + n.delay + 0.85);
       });
     } catch {
       // Безопасный перехват
