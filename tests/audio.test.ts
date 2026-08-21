@@ -41,4 +41,22 @@ describe("Sound Engine", () => {
       Sound.playDiceRoll();
     }).not.toThrow();
   });
+
+  it("должен корректно управлять фоновой музыкой (BGM)", () => {
+    expect(Sound.isBgmEnabled()).toBe(false);
+
+    Sound.setBgmEnabled(true);
+    expect(Sound.isBgmEnabled()).toBe(true);
+    expect(localStorage.getItem("aris_bgm_enabled")).toBe("true");
+
+    const toggled = Sound.toggleBgm();
+    expect(toggled).toBe(false);
+    expect(Sound.isBgmEnabled()).toBe(false);
+
+    expect(() => {
+      Sound.startBgm();
+      Sound.stopBgm();
+    }).not.toThrow();
+  });
 });
+

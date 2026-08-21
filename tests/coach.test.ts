@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ARIS } from "../src/coach";
+import { ARIS, ARIS_API } from "../src/coach";
 import type { LogEntry, Player } from "../src/types";
 
 function makePlayer(log: LogEntry[] = []): Player {
@@ -199,7 +199,46 @@ describe("ARIS Archetypes & Share", () => {
     expect(ARIS.analyzeReflectionText("   ")).toBeNull();
     expect(ARIS.analyzeReflectionText("...")).toBeNull();
   });
+
+  it("формирует полноценный структурированный психологический разбор решения (для «Устоять» и инвестиций)", () => {
+    const p = makePlayer();
+    p.money = 80;
+
+    // 1. Выбор «Устоять» на соблазне
+    const resistEntry = {
+      cell: "doodad",
+      cellType: "doodad",
+      cardText: "Новый гаджет",
+      choiceText: "Устоять",
+      moneyDelta: 0,
+      riskDelta: 0,
+    };
+    const resistBreakdown = ARIS_API.coachComment(resistEntry, p);
+    expect(resistBreakdown.patternTitle).toContain("Финансовая дисциплина");
+    expect(resistBreakdown.coreAnalysis).toContain("сиюминутным соблазном");
+    expect(resistBreakdown.capitalImpact).toContain("Капитал сохранен");
+    expect(resistBreakdown.lifeTakeaway).toContain("финансовой свободе");
+    expect(resistBreakdown.html).toContain("coach-breakdown-card");
+    expect(resistBreakdown.html).toContain("🧠 Психологический анализ выбора");
+    expect(resistBreakdown.html).toContain("💡 Урок финансового мышления");
+
+    // 2. Инвестиции с пассивным доходом
+    const investEntry = {
+      cell: "investment",
+      cellType: "investment",
+      cardText: "Кофейня",
+      choiceText: "Открыть кофейню",
+      moneyDelta: -40,
+      riskDelta: 1,
+      passiveDelta: 15,
+    };
+    const investBreakdown = ARIS_API.coachComment(investEntry, p);
+    expect(investBreakdown.patternTitle).toContain("Мышление инвестора");
+    expect(investBreakdown.coreAnalysis).toContain("пассив/круг");
+    expect(investBreakdown.capitalImpact).toContain("Инвестиция окупится");
+  });
 });
+
 
 
 

@@ -4,16 +4,24 @@
  */
 
 const AUDIO_STORAGE_KEY = "aris_sound_muted";
+const BGM_STORAGE_KEY = "aris_bgm_enabled";
 
 class SoundEngine {
   private ctx: AudioContext | null = null;
   private muted: boolean = false;
+  private bgmEnabled: boolean = false;
+  private bgmPlaying: boolean = false;
+  private bgmTimer: number | null = null;
+  private bgmMasterGain: GainNode | null = null;
+  private bgmChordIdx: number = 0;
 
   constructor() {
     try {
       this.muted = localStorage.getItem(AUDIO_STORAGE_KEY) === "true";
+      this.bgmEnabled = localStorage.getItem(BGM_STORAGE_KEY) === "true";
     } catch {
       this.muted = false;
+      this.bgmEnabled = false;
     }
   }
 
@@ -48,11 +56,39 @@ class SoundEngine {
     } catch {
       // игнорируем ошибку localStorage
     }
+    if (muted && this.bgmPlaying) {
+      this.stopBgm();
+    } else if (!muted && this.bgmEnabled && !this.bgmPlaying) {
+      this.startBgm();
+    }
   }
 
   public toggleMute(): boolean {
     this.setMuted(!this.muted);
     return this.muted;
+  }
+
+  public isBgmEnabled(): boolean {
+    return this.bgmEnabled;
+  }
+
+  public setBgmEnabled(enabled: boolean): void {
+    this.bgmEnabled = enabled;
+    try {
+      localStorage.setItem(BGM_STORAGE_KEY, String(enabled));
+    } catch {
+      // игнорируем ошибку localStorage
+    }
+    if (enabled && !this.muted) {
+      this.startBgm();
+    } else {
+      this.stopBgm();
+    }
+  }
+
+  public toggleBgm(): boolean {
+    this.setBgmEnabled(!this.bgmEnabled);
+    return this.bgmEnabled;
   }
 
   /**
@@ -257,9 +293,6 @@ class SoundEngine {
         const gain = ctx.createGain();
         const time = now + idx * 0.12;
 
-        osc.type = "sawtooth";
-        osc.frequency.setValueAtTime(freq, time);
-
         gain.gain.setValueAtTime(0.2, time);
         gain.gain.exponentialRampToValueAtTime(0.001, time + 0.18);
 
@@ -273,6 +306,135 @@ class SoundEngine {
       // Безопасный перехват
     }
   }
+
+  /**
+   * Запуск фоновой процедурной музыки (мягкий лаунж/эмбиент)
+   */
+  public startBgm(): void {
+    if (this.muted || !this.bgmEnabled || this.bgmPlaying) return;
+    const ctx = this.initContext();
+    if (!ctx) return;
+
+    this.bgmPlaying = true;
+    this.bgmMasterGain = ctx.createGain();
+    this.bgmMasterGain.gain.setValueAtTime(0.001, ctx.currentTime);
+    this.bgmMasterGain.gain.linearRampToValueAtTime(0.05, ctx.currentTime + 1.5);
+    this.bgmMasterGain.connect(ctx.destination);
+
+    this.playNextBgmBar();
+    if (this.bgmTimer) clearInterval(this.bgmTimer);
+    this.bgmTimer = window.setInterval(() => {
+      if (this.bgmPlaying && !this.muted) {
+        this.playNextBgmBar();
+      }
+    }, 3600);
+  }
+
+  /**
+   * Остановка фоновой музыки с плавным затуханием
+   */
+  public stopBgm(): void {
+    this.bgmPlaying = false;
+    if (this.bgmTimer) {
+      clearInterval(this.bgmTimer);
+      this.bgmTimer = null;
+    }
+    if (this.bgmMasterGain && this.ctx) {
+      try {
+        this.bgmMasterGain.gain.linearRampToValueAtTime(0.0001, this.ctx.currentTime + 0.5);
+      } catch {
+        // перехват
+      }
+      setTimeout(() => {
+        if (!this.bgmPlaying && this.bgmMasterGain) {
+          this.bgmMasterGain.disconnect();
+          this.bgmMasterGain = null;
+        }
+      }, 600);
+    }
+  }
+
+  public isBgmPlaying(): boolean {
+    return this.bgmPlaying;
+  }
+
+  private playNextBgmBar(): void {
+    if (!this.ctx || !this.bgmMasterGain || this.muted || !this.bgmPlaying) return;
+
+    try {
+      const ctx = this.ctx;
+      const now = ctx.currentTime;
+      const duration = 3.6;
+
+      // Спокойные гармоничные аккорды: Cmaj9 -> Am9 -> Fmaj9 -> G9sus4
+      const chords = [
+        [130.81, 196.0, 246.94, 293.66, 329.63], // Cmaj9 (C3, G3, B3, D4, E4)
+        [110.0, 164.81, 196.0, 246.94, 261.63],  // Am9   (A2, E3, G3, B3, C4)
+        [87.31, 130.81, 164.81, 196.0, 220.0],   // Fmaj9 (F2, C3, E3, G3, A3)
+        [98.0, 146.83, 174.61, 220.0, 261.63],   // G9sus4 (G2, D3, F3, A3, C4)
+      ];
+
+      const currentChord = chords[this.bgmChordIdx % chords.length];
+      this.bgmChordIdx++;
+
+      // Тёплый LowPass фильтр для бархатного аналогового звучания
+      const filter = ctx.createBiquadFilter();
+      filter.type = "lowpass";
+      filter.frequency.setValueAtTime(650, now);
+      filter.frequency.linearRampToValueAtTime(750, now + duration * 0.5);
+      filter.frequency.linearRampToValueAtTime(650, now + duration);
+      filter.connect(this.bgmMasterGain);
+
+      // Синтез мягкого пэда
+      currentChord.forEach((freq) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(freq, now);
+
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.linearRampToValueAtTime(0.04, now + 0.6);
+        gain.gain.linearRampToValueAtTime(0.03, now + duration * 0.7);
+        gain.gain.linearRampToValueAtTime(0.0001, now + duration);
+
+        osc.connect(gain);
+        gain.connect(filter);
+
+        osc.start(now);
+        osc.stop(now + duration + 0.1);
+      });
+
+      // Лёгкий мелодический колокольчик (chime) на 2-й и 3-й доле
+      const chimeNotes = [523.25, 659.25, 783.99, 880.0, 1046.5];
+      const note1 = chimeNotes[Math.floor(Math.random() * chimeNotes.length)];
+      const note2 = chimeNotes[Math.floor(Math.random() * chimeNotes.length)];
+
+      [
+        { freq: note1, delay: 0.9 },
+        { freq: note2, delay: 2.2 },
+      ].forEach((n) => {
+        const chimeOsc = ctx.createOscillator();
+        const chimeGain = ctx.createGain();
+
+        chimeOsc.type = "triangle";
+        chimeOsc.frequency.setValueAtTime(n.freq, now + n.delay);
+
+        chimeGain.gain.setValueAtTime(0.0001, now + n.delay);
+        chimeGain.gain.linearRampToValueAtTime(0.015, now + n.delay + 0.05);
+        chimeGain.gain.exponentialRampToValueAtTime(0.0001, now + n.delay + 0.8);
+
+        chimeOsc.connect(chimeGain);
+        chimeGain.connect(filter);
+
+        chimeOsc.start(now + n.delay);
+        chimeOsc.stop(now + n.delay + 0.85);
+      });
+    } catch {
+      // Безопасный перехват
+    }
+  }
 }
 
 export const Sound = new SoundEngine();
+

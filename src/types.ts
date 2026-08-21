@@ -126,6 +126,11 @@ export interface PlayerProfile {
 export interface CoachResponse {
   mode: "offline" | "online";
   text: string;
+  patternTitle?: string;
+  coreAnalysis?: string;
+  capitalImpact?: string;
+  lifeTakeaway?: string;
+  html?: string;
 }
 
 export interface CardChoiceRes {

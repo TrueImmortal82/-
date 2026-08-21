@@ -431,23 +431,24 @@ async function resolveCell(): Promise<void> {
       }
       updateHud();
       save();
-      startTurn();
+      const dreamQuestion = res.bought
+        ? "Что ты чувствуешь после покупки этой мечты? Стоила ли она затраченных ресурсов?"
+        : "Почему ты решил пока не покупать мечту? На что сейчас важнее направить капитал?";
+      askReflect(dreamQuestion, {
+        cellType: "dream",
+        cell: "dream",
+        cardText: res.bought ? res.dream!.title : "Мечта уровня " + tier,
+        choiceText: res.bought ? "Купил мечту «" + res.dream!.title + "»" : "Пока не покупать",
+        moneyDelta: res.bought ? -res.dream!.price : 0,
+        riskDelta: 0,
+      });
       break;
     }
 
     case "belief": {
       const card = drawCard("belief");
       const res = await showCard("belief", card);
-      addLog({
-        cell: "belief",
-        cardText: card.phrase || "",
-        choiceText: res.answer || "",
-        answer: res.answer || "",
-        moneyDelta: 0,
-        riskDelta: 0,
-      });
-      save();
-      askReflect(card.reflect || "", {
+      const beliefEntry: LogEntry = {
         cellType: "belief",
         cell: "belief",
         cardText: card.phrase || "",
@@ -455,6 +456,12 @@ async function resolveCell(): Promise<void> {
         answer: res.answer || "",
         moneyDelta: 0,
         riskDelta: 0,
+      };
+      addLog(beliefEntry);
+      save();
+      // На карточке убеждения игрок уже ответил развернуто — сразу показываем психологический разбор
+      showCoach(beliefEntry, function () {
+        startTurn();
       });
       break;
     }
@@ -547,43 +554,46 @@ function choiceSummary(entry: LogEntry): string {
 }
 
 function askReflect(question: string, entry: LogEntry): void {
-  const quick = GAME_DATA.quickAnswers || [];
-  const customPlaceholder = GAME_DATA.customPlaceholder || "Свой ответ…";
+  const quick = GAME_DATA.quickAnswers || [
+    "Это взвешенное решение",
+    "Интуиция подсказала",
+    "Хочу быстрее создать пассивный доход",
+    "Берегу подушку безопасности",
+  ];
+  const customPlaceholder = GAME_DATA.customPlaceholder || "Напиши свою мысль словами (+1 💰 за развёрнутый ответ)…";
 
-  let chipsHtml = quick
+  const chipsHtml = quick
     .map(function (h) {
       return '<button type="button" class="chip" data-answer="' + escapeHtml(h) + '">' + escapeHtml(h) + "</button>";
     })
     .join("");
-  chipsHtml += '<button type="button" class="chip chip-custom" data-action="custom">✏️ Свой вариант…</button>';
 
   const body =
     '<div class="outcome">' +
     escapeHtml(choiceSummary(entry)) +
     "</div>" +
-    "<h2>" +
+    '<h2 class="reflect-heading">' +
     escapeHtml(question) +
     "</h2>" +
+    '<div class="reflect-section-label">Быстрые варианты ответа (нажми, чтобы выбрать):</div>' +
     '<div class="hints">' +
     chipsHtml +
     "</div>" +
-    '<div id="customBox" class="hidden">' +
-    '<div id="customStatus" class="hint"></div>' +
+    '<div class="reflect-box">' +
+    '<div class="reflect-section-label">Или напиши свой ответ (+1 💰 за развёрнутую мысль):</div>' +
     '<textarea id="reflectInput" placeholder="' +
     escapeHtml(customPlaceholder) +
     '"></textarea>' +
-    '<button id="customSend" class="primary" type="button">Отправить ✦</button></div>';
+    '<div id="reflectStatus" class="hint"></div>' +
+    '<button id="reflectSend" class="primary" type="button">Ответить Ведущему ✦</button>' +
+    "</div>";
 
-  showModal('<span class="celltag" style="background:#1e3a5f">💬 Рефлексия</span>' + body, []);
+  showModal('<span class="celltag" style="background:#1e3a5f">💬 Вопрос от Ведущего</span>' + body, []);
 
   function validateAnswer(s: string): { ok: boolean; msg?: string } {
     s = (s || "").trim();
-    if (s.length < 5) return { ok: false, msg: "🎩 Ведущий просит чуть подробнее — напиши свой ответ словами." };
-    const words = s.split(/\s+/).filter(function (w) {
-      return w.length > 0;
-    });
-    if (words.length < 2) return { ok: false, msg: "🎩 Ведущий не совсем понимает. Попробуй целое предложение." };
-    if (/^[^\p{L}]*$/u.test(s)) return { ok: false, msg: "🎩 Ведущий видит только символы. Нужны слова." };
+    if (s.length < 3) return { ok: false, msg: "🎩 Ведущий просит написать ответ — поле не может быть пустым." };
+    if (/^[^\p{L}\d]*$/u.test(s)) return { ok: false, msg: "🎩 Ведущий видит только символы. Нужны слова." };
     return { ok: true };
   }
 
@@ -615,38 +625,51 @@ function askReflect(question: string, entry: LogEntry): void {
     return;
   }
 
+  const inputEl = $<HTMLTextAreaElement>("reflectInput");
+  const statusEl = $("reflectStatus");
+  const sendBtn = $("reflectSend");
+
   const chips = document.querySelectorAll(".chip");
   for (let i = 0; i < chips.length; i++) {
     const chip = chips[i] as HTMLElement;
     chip.onclick = function () {
-      if (chip.getAttribute("data-action") === "custom") {
-        const box = $("customBox");
-        box.classList.remove("hidden");
-        $<HTMLTextAreaElement>("reflectInput").focus();
-        chip.classList.add("hidden");
-        return;
-      }
-      submitAnswer(chip.getAttribute("data-answer") || "");
+      const ans = chip.getAttribute("data-answer") || "";
+      inputEl.value = ans;
+      inputEl.style.borderColor = "var(--accent)";
+      statusEl.textContent = "Выбран вариант: «" + ans + "». Нажми «Ответить Ведущему ✦» или дополни текст.";
+      submitAnswer(ans);
     };
   }
 
-  $("customSend").onclick = function () {
-    const raw = ($<HTMLTextAreaElement>("reflectInput").value || "").trim();
-    const status = $("customStatus");
+  inputEl.onkeydown = function (e) {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      sendBtn.click();
+    }
+  };
+
+  sendBtn.onclick = function () {
+    const raw = (inputEl.value || "").trim();
     const check = validateAnswer(raw);
     if (!check.ok) {
-      status.textContent = check.msg || "";
+      statusEl.innerHTML = '<span style="color:var(--neg);font-weight:600">' + (check.msg || "") + "</span>";
+      inputEl.style.borderColor = "var(--neg)";
+      inputEl.focus();
       return;
     }
-    status.textContent = "🎩 Ведущий принял ответ. +1 монета за развёрнутую рефлексию.";
-    const p = cur();
-    p.money += 1;
-    Sound.playCoin();
-    showStatChanges(1, 0, $("money"));
-    updateHud();
-    save();
+    inputEl.style.borderColor = "";
+    if (raw.length >= 6 && !quick.includes(raw)) {
+      statusEl.textContent = "🎩 Ведущий принял ответ. +1 монета за развёрнутую мысль!";
+      const curP = cur();
+      curP.money += 1;
+      Sound.playCoin();
+      showStatChanges(1, 0, $("money"));
+      updateHud();
+      save();
+    }
     submitAnswer(raw);
   };
+  inputEl.focus();
 }
 
 function showCoach(entry: LogEntry, onDone: () => void): void {
@@ -655,13 +678,20 @@ function showCoach(entry: LogEntry, onDone: () => void): void {
       '<div class="outcome">' +
       escapeHtml(choiceSummary(entry)) +
       "</div>" +
-      '<div class="coach"><span style="color:var(--accent);font-weight:700">🎩 Ведущий игры:</span> <span id="coachText">анализирует твой выбор…</span></div>' +
-      '<div style="color:var(--accent);font-size:11px;margin-top:8px;opacity:0.85" id="coachMeta">💡 Психологический разбор финансового поведения</div>',
+      '<div id="coachContainer" class="coach-loading-wrap">' +
+      '<div class="coach-loading">🎩 Ведущий игры анализирует психологию твоего выбора…</div>' +
+      "</div>",
     [],
   );
   ARIS.coachComment(entry, cur()).then(function (coach) {
-    const t = $("coachText");
-    if (t) t.textContent = coach.text;
+    const container = $("coachContainer");
+    if (container) {
+      container.innerHTML =
+        coach.html ||
+        '<div class="coach"><span style="color:var(--accent);font-weight:700">🎩 Ведущий:</span> ' +
+          escapeHtml(coach.text) +
+          "</div>";
+    }
     const btn = document.createElement("button");
     btn.className = "primary";
     btn.textContent = "Продолжить ▶";
@@ -1252,6 +1282,18 @@ function updateSoundButton(): void {
   }
 }
 
+function updateBgmButton(): void {
+  const btn = $("bgmToggleBtn");
+  if (btn) {
+    btn.textContent = Sound.isBgmEnabled() ? "🎵 Музыка: Вкл" : "🔇 Музыка: Выкл";
+    if (Sound.isBgmEnabled()) {
+      btn.classList.remove("off");
+    } else {
+      btn.classList.add("off");
+    }
+  }
+}
+
 export function initGame(): void {
   setRollDice(function () {
     rollDice();
@@ -1279,10 +1321,30 @@ export function initGame(): void {
     soundBtn.onclick = function () {
       Sound.toggleMute();
       updateSoundButton();
+      updateBgmButton();
       if (!Sound.isMuted()) Sound.playClick();
     };
     updateSoundButton();
   }
+
+  const bgmBtn = $("bgmToggleBtn");
+  if (bgmBtn) {
+    bgmBtn.onclick = function () {
+      Sound.toggleBgm();
+      updateBgmButton();
+      if (!Sound.isMuted()) Sound.playClick();
+    };
+    updateBgmButton();
+  }
+
+  const tryStartAudio = function () {
+    if (Sound.isBgmEnabled() && !Sound.isMuted() && !Sound.isBgmPlaying()) {
+      Sound.startBgm();
+    }
+  };
+  window.addEventListener("click", tryStartAudio, { once: true });
+  window.addEventListener("keydown", tryStartAudio, { once: true });
+  window.addEventListener("touchstart", tryStartAudio, { once: true });
 
   $("resetBtn").onclick = function () {
     if (confirm("Вернуться в лобби? Текущая партия будет потеряна.")) reset();
