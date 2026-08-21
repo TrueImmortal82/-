@@ -245,9 +245,9 @@ export const GAME_DATA: GameData = {
         text: "У тебя есть 100 монет. Куда вложишь?",
         reflect: "Почему именно этот вариант? Что останавливает в остальных?",
         choices: [
-          { id: "education",  text: "Обучение",              money: 30, risk: 1, pattern: "education" },
-          { id: "advertising", text: "Рекламу своего дела",   money: 40, risk: 2, pattern: "invest" },
-          { id: "realestate", text: "Недвижимость",          money: 50, risk: 3, pattern: "invest" },
+          { id: "education",  text: "Обучение",              money: 30, risk: 1, pattern: "education", passiveDelta: 5 },
+          { id: "advertising", text: "Рекламу своего дела",   money: 40, risk: 2, pattern: "invest", passiveDelta: 8 },
+          { id: "realestate", text: "Недвижимость",          money: 30, risk: 2, pattern: "invest", passiveDelta: 15 },
           { id: "cash",       text: "Оставлю наличными",     money: 0,  risk: 0, pattern: "cash" }
         ]
       },
@@ -255,8 +255,8 @@ export const GAME_DATA: GameData = {
         text: "Появились свободные деньги. Вложить в акции или держать на депозите?",
         reflect: "Что важнее для тебя — надёжность или доходность?",
         choices: [
-          { id: "stocks",  text: "Акции",                  money: 45, risk: 3, pattern: "invest" },
-          { id: "deposit", text: "Депозит",                money: 15, risk: 0, pattern: "save" },
+          { id: "stocks",  text: "Акции",                  money: 25, risk: 2, pattern: "invest", passiveDelta: 10 },
+          { id: "deposit", text: "Депозит (в подушку)",     money: 15, risk: 0, pattern: "save", emergencyDelta: 25, passiveDelta: 3 },
           { id: "none",    text: "Не вкладывать",          money: 0,  risk: -1, pattern: "cash" },
           { id: "advice",  text: "Спросить совета у Ведущего", money: 10, risk: 0, pattern: "ask" }
         ]
@@ -265,8 +265,8 @@ export const GAME_DATA: GameData = {
         text: "Инвестиция в себя: языковой курс, спортзал или ничего.",
         reflect: "Ты обычно вкладываешься в себя или откладываешь на потом?",
         choices: [
-          { id: "lang",    text: "Языковой курс",  money: 25, risk: 1, pattern: "education" },
-          { id: "gym",     text: "Спортзал",       money: 15, risk: 1, pattern: "invest" },
+          { id: "lang",    text: "Языковой курс",  money: 25, risk: 1, pattern: "education", passiveDelta: 5 },
+          { id: "gym",     text: "Спортзал",       money: 15, risk: 1, pattern: "invest", emergencyDelta: 10 },
           { id: "nothing", text: "Ничего — и так ок", money: 0, risk: -1, pattern: "cash" }
         ]
       },
@@ -274,9 +274,9 @@ export const GAME_DATA: GameData = {
         text: "Появилась возможность купить долю в местном кафе.",
         reflect: "Ты веришь в пассивный доход или предпочитаешь держать деньги под контролем?",
         choices: [
-          { id: "cafe_buy",    text: "Купить большую долю",  money: 45, risk: 3, pattern: "invest" },
+          { id: "cafe_buy",    text: "Купить большую долю",  money: 25, risk: 3, pattern: "invest", passiveDelta: 15 },
           { id: "cafe_refuse", text: "Не участвовать",       money: 0,  risk: 0,  pattern: "cash" },
-          { id: "cafe_small",  text: "Купить малую долю",    money: 20, risk: 2, pattern: "invest" },
+          { id: "cafe_small",  text: "Купить малую долю",    money: 15, risk: 1, pattern: "invest", passiveDelta: 8 },
           { id: "cafe_observe", text: "Понаблюдать сначала", money: 5,  risk: 0, pattern: "ask" }
         ]
       },
@@ -284,9 +284,9 @@ export const GAME_DATA: GameData = {
         text: "Криптовалюта знакомого выросла на 300%. Он советует зайти.",
         reflect: "Как ты реагируешь на чужой быстрый успех?",
         choices: [
-          { id: "crypto_invest", text: "Вложить серьёзно", money: 50, risk: 4, pattern: "invest" },
+          { id: "crypto_invest", text: "Вложить серьёзно", money: 50, risk: 4, pattern: "invest", passiveDelta: 10 },
           { id: "crypto_ignore", text: "Игнорировать",     money: 0,  risk: -1, pattern: "cash" },
-          { id: "crypto_test",   text: "Зайти на пробу",   money: 10, risk: 2, pattern: "invest" },
+          { id: "crypto_test",   text: "Зайти на пробу",   money: 10, risk: 2, pattern: "invest", passiveDelta: 4 },
           { id: "crypto_ask",    text: "Сначала разобраться", money: 5, risk: 0, pattern: "ask" }
         ]
       },
@@ -294,8 +294,8 @@ export const GAME_DATA: GameData = {
         text: "Можно нанять наставника, который ускорит твой рост.",
         reflect: "Ты готов платить за чужой опыт и время?",
         choices: [
-          { id: "mentor_hire", text: "Нанять наставника",     money: 35, risk: 2, pattern: "education" },
-          { id: "mentor_self", text: "Самообучение",          money: 15, risk: 1, pattern: "education" },
+          { id: "mentor_hire", text: "Нанять наставника",     money: 35, risk: 2, pattern: "education", passiveDelta: 8 },
+          { id: "mentor_self", text: "Самообучение",          money: 15, risk: 1, pattern: "education", passiveDelta: 4 },
           { id: "mentor_no",   text: "Пока не нужно",         money: 0,  risk: 0, pattern: "cash" }
         ]
       }
@@ -308,8 +308,8 @@ export const GAME_DATA: GameData = {
         base: 50,
         choices: [
           { id: "spend",   text: "Потрачу",       money: 50, risk: 0,  pattern: "spend" },
-          { id: "save",    text: "Отложу",        money: 50, risk: -1, pattern: "save" },
-          { id: "invest",  text: "Инвестирую",    money: 50, risk: 2,  pattern: "invest" },
+          { id: "save",    text: "Отложу в подушку", money: 50, risk: -1, pattern: "save", emergencyDelta: 30 },
+          { id: "invest",  text: "Инвестирую",    money: 50, risk: 2,  pattern: "invest", passiveDelta: 8 },
           { id: "give",    text: "Помогу близким", money: 20, risk: -1, pattern: "give" }
         ]
       },
@@ -319,8 +319,8 @@ export const GAME_DATA: GameData = {
         base: 40,
         choices: [
           { id: "spend",   text: "Потрачу",       money: 40, risk: 0,  pattern: "spend" },
-          { id: "save",    text: "Отложу",        money: 40, risk: -1, pattern: "save" },
-          { id: "invest",  text: "Инвестирую",    money: 40, risk: 2,  pattern: "invest" },
+          { id: "save",    text: "Отложу в подушку", money: 40, risk: -1, pattern: "save", emergencyDelta: 25 },
+          { id: "invest",  text: "Инвестирую",    money: 40, risk: 2,  pattern: "invest", passiveDelta: 6 },
           { id: "give",    text: "Помогу близким", money: 15, risk: -1, pattern: "give" }
         ]
       },
@@ -330,8 +330,8 @@ export const GAME_DATA: GameData = {
         base: 30,
         choices: [
           { id: "spend",   text: "Потрачу",       money: 30, risk: 0,  pattern: "spend" },
-          { id: "save",    text: "Отложу",        money: 30, risk: -1, pattern: "save" },
-          { id: "invest",  text: "Инвестирую",    money: 30, risk: 2,  pattern: "invest" },
+          { id: "save",    text: "Отложу в подушку", money: 30, risk: -1, pattern: "save", emergencyDelta: 20 },
+          { id: "invest",  text: "Инвестирую",    money: 30, risk: 2,  pattern: "invest", passiveDelta: 5 },
           { id: "give",    text: "Помогу близким", money: 10, risk: -1, pattern: "give" }
         ]
       },

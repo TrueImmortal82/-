@@ -211,10 +211,12 @@ main {
   border-radius: 10px;
   font-size: 14px;
 }
-#money, #risk, #turn, #turnName { font-weight: 700; font-size: 18px; }
+#money, #risk, #passiveIncome, #emergencyFund, #turn, #turnName { font-weight: 700; font-size: 17px; }
 #money { color: var(--green); }
 #money.neg { color: var(--red); }
 #risk { color: var(--gold); }
+#passiveIncome { color: #60a5fa; }
+#emergencyFund { color: #a78bfa; }
 #turnName { font-size: 16px; }
 
 .dream-shelf {
@@ -771,6 +773,7 @@ button.option .delta.neg { color: var(--red); }
 }
 .playerCard.on { background: #143a30; border-left-color: var(--green); }
 .playerCard .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+.player-avatar { font-size: 18px; line-height: 1; margin: 0 4px 0 2px; }
 .playerCard small { color: var(--muted); }
 .rmPlayer {
   position: absolute;
@@ -782,6 +785,35 @@ button.option .delta.neg { color: var(--red); }
   color: var(--muted);
   cursor: pointer;
   font-size: 14px;
+}
+
+.avatar-picker-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0 4px;
+}
+.avatar-chips {
+  display: flex;
+  gap: 6px;
+}
+.avatar-chip {
+  background: #0e1116;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 4px 8px;
+  font-size: 17px;
+  cursor: pointer;
+  transition: all .15s ease;
+}
+.avatar-chip:hover {
+  background: #1b2230;
+  border-color: var(--accent);
+}
+.avatar-chip.on {
+  background: rgba(56, 189, 248, 0.2);
+  border-color: var(--accent);
+  transform: scale(1.1);
 }
 
 #turnBanner {

@@ -6,9 +6,12 @@ import type { PlayerProfile, PlayerResult } from "./types";
 const PLAYER_STORAGE = "aris_players";
 const MAX_PLAYERS = 4;
 
+export const AVATARS = ["🦊", "🦉", "🦁", "🦝", "🐱"];
+
 const ARIS_REG: PlayerProfile = {
   id: "aris_external",
   name: "🎩 Арис",
+  avatar: "🎩",
   isExternal: true,
   gamesPlayed: 0,
   bestMoney: 0,
@@ -41,11 +44,13 @@ export const PlayerRegistry = {
     localStorage.setItem(PLAYER_STORAGE, JSON.stringify(list));
   },
 
-  add(name: string): PlayerProfile {
+  add(name: string, avatar?: string): PlayerProfile {
     const list = this.list();
+    const chosenAvatar = avatar || AVATARS[list.length % AVATARS.length];
     const p: PlayerProfile = {
       id: "p" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
       name: name,
+      avatar: chosenAvatar,
       gamesPlayed: 0,
       bestMoney: 0,
       createdAt: Date.now(),
@@ -97,8 +102,10 @@ function renderLobbyList(players: PlayerProfile[], selected: string[]): void {
     btn.type = "button";
     btn.className = "playerCard" + (selected.indexOf(p.id) !== -1 ? " on" : "");
     const dot = '<span class="dot" style="background:' + PLAYER_COLORS[players.indexOf(p) % PLAYER_COLORS.length] + '"></span>';
+    const av = `<span class="player-avatar">${p.avatar || "👤"}</span>`;
     btn.innerHTML =
       dot +
+      av +
       "<span><b>" +
       escapeHtml(p.name) +
       "</b><br><small>партий: " +
@@ -138,16 +145,33 @@ function renderLobbyList(players: PlayerProfile[], selected: string[]): void {
  */
 export function showLobby(startGame: (chosen: PlayerProfile[]) => void): void {
   const selected: string[] = [];
+  let selectedAvatar = AVATARS[0];
+
+  const avatarChips = AVATARS.map(
+    (av, idx) => `<button type="button" class="avatar-chip${idx === 0 ? " on" : ""}" data-av="${av}">${av}</button>`,
+  ).join("");
+
   showModal(
     '<span class="celltag" style="background:#0e4f57">🎭 Игроки</span>' +
       "<h2>Город возможностей</h2>" +
       '<p class="hint">Выберите от 1 до 4 игроков. Ходить будете по очереди за одним устройством. Результаты копятся в профиле каждого игрока. 🎩 Арис — внешняя ИИ-игрок, у неё свой профиль.</p>' +
       '<div id="lobbyList"></div>' +
+      `<div class="avatar-picker-wrap"><span class="hint">Аватар:</span> <div id="avatarChips" class="avatar-chips">${avatarChips}</div></div>` +
       '<div class="lobbyAdd"><input id="playerName" maxlength="20" placeholder="Имя нового игрока"><button id="addPlayerBtn" class="ghost" type="button">Добавить</button></div>' +
       '<button id="lobbyStart" class="primary" type="button" disabled>▶ Начать игру</button>',
     [],
   );
   renderLobbyList(PlayerRegistry.list(), selected);
+
+  // Обработчик выбора аватара
+  const avatarButtons = document.querySelectorAll(".avatar-chip");
+  avatarButtons.forEach((b) => {
+    (b as HTMLElement).onclick = function () {
+      avatarButtons.forEach((other) => other.classList.remove("on"));
+      b.classList.add("on");
+      selectedAvatar = b.getAttribute("data-av") || AVATARS[0];
+    };
+  });
 
   const nameInput = $<HTMLInputElement>("playerName");
   const addBtn = $<HTMLButtonElement>("addPlayerBtn");
@@ -158,7 +182,7 @@ export function showLobby(startGame: (chosen: PlayerProfile[]) => void): void {
     let reg = list.find(function (x) {
       return x.name.toLowerCase() === name.toLowerCase();
     });
-    if (!reg) reg = PlayerRegistry.add(name);
+    if (!reg) reg = PlayerRegistry.add(name, selectedAvatar);
     if (selected.indexOf(reg.id) === -1 && selected.length < MAX_PLAYERS) selected.push(reg.id);
     renderLobbyList(PlayerRegistry.list(), selected);
     updateLobbyStart(selected);

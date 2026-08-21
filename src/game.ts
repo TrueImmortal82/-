@@ -57,9 +57,12 @@ function newPlayer(reg: PlayerProfile): Player {
   return {
     id: reg.id,
     name: reg.name,
+    avatar: reg.avatar || "🦊",
     isExternal: !!reg.isExternal,
     money: 100,
     risk: 0,
+    passiveIncome: 0,
+    emergencyFund: 0,
     pos: 0,
     turn: 0,
     finished: false,
@@ -179,7 +182,7 @@ function renderTokens(): void {
     const tk = document.createElement("div");
     tk.className = "token" + (i === session.state!.current ? " active" : "");
     tk.style.background = PLAYER_COLORS[i];
-    tk.textContent = p.name.charAt(0).toUpperCase();
+    tk.textContent = p.avatar || p.name.charAt(0).toUpperCase();
     tk.title = p.name;
     cont.appendChild(tk);
     playerTokens[i] = tk;
@@ -229,10 +232,19 @@ async function rollDice(): Promise<void> {
     moveToken(session.state!.current);
     tiles[p.pos].classList.add("flash");
     if (p.pos === 0) {
-      p.money += 50;
+      const salary = 50;
+      const passive = p.passiveIncome || 0;
+      const totalIncome = salary + passive;
+      p.money += totalIncome;
       Sound.playCoin();
-      showStatChanges(50, 0, $("money"));
-      addLog({ cell: "start", cardText: "Проход через СТАРТ", choiceText: "Зарплата +50", moneyDelta: 50, riskDelta: 0 });
+      showStatChanges(totalIncome, 0, $("money"));
+      addLog({
+        cell: "start",
+        cardText: "Проход через СТАРТ",
+        choiceText: passive > 0 ? `Зарплата +50 и пассивный доход +${passive}` : "Зарплата +50",
+        moneyDelta: totalIncome,
+        riskDelta: 0,
+      });
       updateHud();
     }
     await sleep(340);
@@ -251,16 +263,26 @@ async function resolveCell(): Promise<void> {
   const p = cur();
   const cell = GAME_DATA.board[p.pos];
   switch (cell.type) {
-    case "start":
-      p.money += 50;
+    case "start": {
+      const salary = 50;
+      const passive = p.passiveIncome || 0;
+      const totalIncome = salary + passive;
+      p.money += totalIncome;
       Sound.playCoin();
-      showStatChanges(50, 0, $("money"));
-      addLog({ cell: "start", cardText: "Вы на СТАРТЕ", choiceText: "Зарплата +50", moneyDelta: 50, riskDelta: 0 });
+      showStatChanges(totalIncome, 0, $("money"));
+      addLog({
+        cell: "start",
+        cardText: "Вы на СТАРТЕ",
+        choiceText: passive > 0 ? `Зарплата +50 и пассивный доход +${passive}` : "Зарплата +50",
+        moneyDelta: totalIncome,
+        riskDelta: 0,
+      });
       updateHud();
       save();
       await sleep(700);
       startTurn();
       break;
+    }
 
     case "expense":
     case "doodad": {
@@ -275,8 +297,7 @@ async function resolveCell(): Promise<void> {
       addLog({ cell: deckType, cardText: card.title || card.text || "", choiceText: ch.text, moneyDelta: ch.money, riskDelta: 0 });
       updateHud();
       save();
-      if (p.money < 0) {
-        bankruptPlayer(p, deckType === "expense" ? "Неожиданный расход превысил запас" : "Импульсная покупка разорила");
+      if (checkDebtAndEmergency(p, deckType === "expense" ? "Неожиданный расход превысил запас" : "Импульсная покупка разорила")) {
         return;
       }
       askReflect(card.reflect || "", {
@@ -304,6 +325,12 @@ async function resolveCell(): Promise<void> {
       }
       p.money += money;
       p.risk += ch.risk || 0;
+      if (ch.passiveDelta) {
+        p.passiveIncome = (p.passiveIncome || 0) + ch.passiveDelta;
+      }
+      if (ch.emergencyDelta) {
+        p.emergencyFund = (p.emergencyFund || 0) + ch.emergencyDelta;
+      }
       if (money > 0) Sound.playCoin();
       else if (money < 0) Sound.playExpense();
       showStatChanges(money, ch.risk || 0, $("money"));
@@ -315,11 +342,12 @@ async function resolveCell(): Promise<void> {
         pattern: ch.pattern,
         moneyDelta: money,
         riskDelta: ch.risk || 0,
+        passiveDelta: ch.passiveDelta,
+        emergencyDelta: ch.emergencyDelta,
       });
       updateHud();
       save();
-      if (p.money < 0) {
-        bankruptPlayer(p, "Рискованное решение привело к долгу");
+      if (checkDebtAndEmergency(p, "Рискованное решение привело к долгу")) {
         return;
       }
       askReflect(card.reflect || "", {
@@ -331,6 +359,8 @@ async function resolveCell(): Promise<void> {
         pattern: ch.pattern,
         moneyDelta: money,
         riskDelta: ch.risk || 0,
+        passiveDelta: ch.passiveDelta,
+        emergencyDelta: ch.emergencyDelta,
       });
       break;
     }
@@ -349,19 +379,7 @@ async function resolveCell(): Promise<void> {
         launchConfetti(2200);
         showStatChanges(-dream.price, 0, $("money"));
         addLog({ cell: "dream", cardText: dream.title, choiceText: "Купил за " + dream.price, moneyDelta: -dream.price, riskDelta: 0 });
-        if (p.money < 0) {
-          p.bankrupt = true;
-          p.finished = true;
-          addLog({
-            cell: "start",
-            cardText: p.name + " обанкротился",
-            choiceText: "Мечта стоит дороже, чем есть",
-            moneyDelta: 0,
-            riskDelta: 0,
-          });
-          updateHud();
-          save();
-          showBankruptBanner(p, "Мечта стоит дороже, чем есть");
+        if (checkDebtAndEmergency(p, "Мечта стоит дороже, чем есть")) {
           return;
         }
       } else {
@@ -664,6 +682,31 @@ function startTurn(): void {
   showTurnBanner();
 }
 
+function checkDebtAndEmergency(p: Player, reason: string): boolean {
+  if (p.money < 0 && (p.emergencyFund || 0) > 0) {
+    const debt = -p.money;
+    const cover = Math.min(debt, p.emergencyFund || 0);
+    p.money += cover;
+    p.emergencyFund = (p.emergencyFund || 0) - cover;
+    Sound.playCoin();
+    showStatChanges(cover, 0, $("money"));
+    addLog({
+      cell: "start",
+      cardText: "🛡️ Сработала подушка безопасности!",
+      choiceText: `Покрыто ${cover} монет долга из резерва`,
+      moneyDelta: cover,
+      riskDelta: 0,
+    });
+    updateHud();
+    save();
+  }
+  if (p.money < 0) {
+    bankruptPlayer(p, reason);
+    return true;
+  }
+  return false;
+}
+
 function bankruptPlayer(p: Player, reason: string): void {
   p.bankrupt = true;
   p.finished = true;
@@ -817,10 +860,12 @@ function setCardTheme(type: CardType): void {
   $("cardDeck").className = "deck " + type;
 }
 
-function cardDelta(ch: { money: number; risk?: number }): string {
+function cardDelta(ch: { money: number; risk?: number; passiveDelta?: number; emergencyDelta?: number }): string {
   const parts: string[] = [];
   if (ch.money > 0) parts.push('<span class="delta pos">💰 +' + ch.money + "</span>");
   else if (ch.money < 0) parts.push('<span class="delta neg">💰 −' + -ch.money + "</span>");
+  if (ch.passiveDelta) parts.push('<span class="delta pos">💸 пассив +' + ch.passiveDelta + "/круг</span>");
+  if (ch.emergencyDelta) parts.push('<span class="delta pos">🛡️ подушка +' + ch.emergencyDelta + "</span>");
   if (ch.risk) parts.push('<span class="risk">⚖️ ' + (ch.risk > 0 ? "+" : "") + ch.risk + "</span>");
   return parts.join(" ");
 }
@@ -1054,8 +1099,12 @@ function updateHud(): void {
   $("money").textContent = String(p.money);
   $("money").style.color = p.money < 0 ? "#f87171" : "#4ade80";
   $("risk").textContent = String(p.risk);
+  const passEl = $("passiveIncome");
+  if (passEl) passEl.textContent = `+${p.passiveIncome || 0}`;
+  const emEl = $("emergencyFund");
+  if (emEl) emEl.textContent = String(p.emergencyFund || 0);
   const t = $("turnName");
-  t.textContent = p.name;
+  t.textContent = (p.avatar ? p.avatar + " " : "") + p.name;
   t.style.color = PLAYER_COLORS[session.state!.current];
   $("turn").textContent = String(Math.min(p.turn, session.state!.maxTurns));
   $("maxTurns").textContent = String(session.state!.maxTurns);
@@ -1083,6 +1132,7 @@ function updatePlayerStrip(): void {
       '<span class="dot" style="background:' +
       PLAYER_COLORS[i] +
       '"></span>' +
+      (p.avatar ? p.avatar + " " : "") +
       escapeHtml(p.name) +
       " <b>💰" +
       p.money +

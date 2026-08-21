@@ -12,6 +12,8 @@ export interface Choice {
   money: number;
   risk: number;
   pattern?: string;
+  passiveDelta?: number;
+  emergencyDelta?: number;
 }
 
 export interface Card {
@@ -53,6 +55,8 @@ export interface LogEntry {
   answer?: string;
   moneyDelta: number;
   riskDelta: number;
+  passiveDelta?: number;
+  emergencyDelta?: number;
   /** Служебные поля, добавляемые при отрисовке лога. */
   _pIdx?: number;
   _pName?: string;
@@ -61,9 +65,12 @@ export interface LogEntry {
 export interface Player {
   id: string;
   name: string;
+  avatar?: string;
   isExternal: boolean;
   money: number;
   risk: number;
+  passiveIncome?: number;
+  emergencyFund?: number;
   pos: number;
   turn: number;
   finished: boolean;
@@ -109,6 +116,7 @@ export interface GameData {
 export interface PlayerProfile {
   id: string;
   name: string;
+  avatar?: string;
   gamesPlayed: number;
   bestMoney: number;
   createdAt: number;
