@@ -1,0 +1,13 @@
+node_modules
+dist
+release
+*.log
+.vite
+.env
+.env.*
+.DS_Store
+Thumbs.db
+.vscode
+.idea
+
+

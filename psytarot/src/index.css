@@ -1,0 +1,127 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  * {
+    border-color: rgba(255, 255, 255, 0.08);
+  }
+
+  body {
+    background-color: #08070d;
+    background-image: 
+      radial-gradient(circle at 50% 0%, rgba(126, 34, 206, 0.15), transparent 45%),
+      radial-gradient(circle at 10% 90%, rgba(234, 179, 8, 0.08), transparent 35%),
+      radial-gradient(circle at 90% 80%, rgba(56, 189, 248, 0.08), transparent 35%);
+    background-attachment: fixed;
+  }
+}
+
+/* Custom Scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #0d0b17;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #2a224a;
+  border-radius: 4px;
+  border: 1px solid rgba(234, 179, 8, 0.2);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #433575;
+}
+
+/* 3D Card Flip Utilities */
+.perspective-1000 {
+  perspective: 1000px;
+}
+
+.perspective-2000 {
+  perspective: 2000px;
+}
+
+.transform-style-3d {
+  transform-style: preserve-3d;
+}
+
+.backface-hidden {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.rotate-y-180 {
+  transform: rotateY(180deg);
+}
+
+/* Glassmorphism Styles */
+.glass-panel {
+  background: rgba(18, 15, 33, 0.75);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(234, 179, 8, 0.15);
+}
+
+.glass-panel-subtle {
+  background: rgba(22, 19, 41, 0.55);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.glass-modal {
+  background: rgba(13, 10, 24, 0.92);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  border: 1px solid rgba(234, 179, 8, 0.3);
+  box-shadow: 0 25px 60px -15px rgba(0, 0, 0, 0.9), 0 0 40px 0 rgba(168, 85, 247, 0.25);
+}
+
+/* Holographic Card Shimmer */
+.holo-shimmer {
+  background: linear-gradient(
+    115deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.03) 30%,
+    rgba(234, 179, 8, 0.2) 45%,
+    rgba(168, 85, 247, 0.25) 55%,
+    rgba(56, 189, 248, 0.2) 65%,
+    transparent 100%
+  );
+  background-size: 200% 200%;
+  mix-blend-mode: color-dodge;
+  pointer-events: none;
+}
+
+/* Custom Table Backgrounds for МАК Sandbox */
+.table-felt-dark {
+  background: radial-gradient(circle at center, #1b1736 0%, #0c0a18 100%);
+  background-image: radial-gradient(rgba(234, 179, 8, 0.05) 1px, transparent 0);
+  background-size: 24px 24px;
+}
+
+.table-felt-emerald {
+  background: radial-gradient(circle at center, #06382a 0%, #031c15 100%);
+  background-image: radial-gradient(rgba(52, 211, 153, 0.07) 1px, transparent 0);
+  background-size: 24px 24px;
+}
+
+.table-felt-velvet {
+  background: radial-gradient(circle at center, #380d28 0%, #15030f 100%);
+  background-image: radial-gradient(rgba(244, 114, 182, 0.06) 1px, transparent 0);
+  background-size: 24px 24px;
+}
+
+.table-space {
+  background: radial-gradient(circle at 30% 20%, #1e1248 0%, #06040d 70%);
+  background-image: 
+    radial-gradient(white 1px, transparent 0),
+    radial-gradient(rgba(234, 179, 8, 0.8) 1.5px, transparent 0);
+  background-size: 80px 80px, 160px 160px;
+  background-position: 0 0, 40px 40px;
+}
